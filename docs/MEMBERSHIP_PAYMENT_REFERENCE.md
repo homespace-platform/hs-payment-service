@@ -4,7 +4,7 @@
 
 ## Theo dõi một giao dịch
 
-Core và Payment dùng chung PostgreSQL `homespace_core`. Mỗi service ghi bảng riêng và tự commit. Notification lưu thông báo trong MongoDB.
+Core dùng `homespace_core`, Payment dùng `homespace_payment` trên cùng máy chủ PostgreSQL. Mỗi service tự commit giao dịch của mình. Notification lưu thông báo trong MongoDB.
 
 | Bước | Bên ghi dữ liệu | Kết quả |
 |---|---|---|
@@ -47,7 +47,7 @@ Notification lưu `membershipAckDueAt` cùng thông báo. Cứ 5 giây, worker n
 
 ### Thao tác
 
-1. Khởi động Infra với database `homespace_core`, sau đó chạy Payment và Core bản mới. Cả hai cần `JPA_DDL_AUTO=update` khi tạo bảng lần đầu. Kiểm tra cùng `PAYMENT_INTERNAL_SECRET` và đúng `PAYMENT_SERVICE_URL`. Payment chỉ mở trong mạng nội bộ.
+1. Khởi động Infra với hai database `homespace_core` và `homespace_payment`, sau đó chạy Payment và Core bản mới. Cả hai cần `JPA_DDL_AUTO=update` khi tạo bảng lần đầu. Kiểm tra cùng `PAYMENT_INTERNAL_SECRET` và đúng `PAYMENT_SERVICE_URL`. Payment chỉ mở trong mạng nội bộ.
 2. Chạy Notification, kiểm tra kết nối Eureka và Kafka, mở Admin Portal. Đăng nhập tài khoản có vai trò ADMIN và quyền `MEMBERSHIP_SETTLEMENT_MANAGE`. Nếu phiên cũ chưa có quyền, kiểm tra phân quyền và đăng nhập lại.
 3. Vào **Tổng quan → Giao dịch hội viên**. Chọn **Đã hoàn tất** sau một giao dịch thử thành công. Mở phiếu thu ở tài khoản chủ nhà và đối chiếu số lượt. Các bước trung gian có thể diễn ra quá nhanh để thấy trực tiếp.
 4. Với một Saga đang chờ đồng bộ, bấm **Thử lại bước đang chờ**. Nút này chạy tiếp từ trạng thái lưu trong Core.
@@ -68,19 +68,26 @@ Notification lưu `membershipAckDueAt` cùng thông báo. Cứ 5 giây, worker n
 | `POST /internal/membership-notifications/stored` | Notification xác nhận đã lưu thông báo, chỉ cho phép gọi nội bộ có `X-Internal-Secret` |
 | `POST /internal/v1/settlements` | Core gửi lệnh cho Payment, yêu cầu header nội bộ `X-Payment-Secret` |
 
-Truy vấn chỉ đọc dùng trên database thử nghiệm. Mã Saga ở cả hai bảng là cùng một UUID. Ứng dụng trao đổi qua HTTP, không sử dụng câu JOIN này trong nghiệp vụ.
+Trên môi trường thử nghiệm, mở `homespace_core` để lấy `id` của Saga cần kiểm tra.
 
 ```sql
 SELECT s.id, s.order_id, s.provider, s.amount_vnd, s.state AS core_state,
-       p.state AS payment_state, s.attempts, s.next_attempt_at, s.updated_at,
+       s.attempts, s.next_attempt_at, s.updated_at,
        s.notification_event_id, s.notification_stored_at
 FROM membership_payment_sagas s
-LEFT JOIN provider_membership_settlements p ON p.id = s.id
 ORDER BY s.updated_at DESC
 LIMIT 20;
 ```
 
-### Kiểm tra outbox trên môi trường thử
+Mở `homespace_payment`, thay `MA_SAGA` bằng cùng `id` để đối chiếu trạng thái bên Payment.
+
+```sql
+SELECT id, order_id, provider, amount_vnd, state AS payment_state, updated_at
+FROM provider_membership_settlements
+WHERE id = 'MA_SAGA';
+```
+
+### Kiểm tra outbox trên `homespace_core`
 
 Lấy `order_id` ở truy vấn trên, thay vào chuỗi bên dưới. Một đơn có thể có cả sự kiện kích hoạt và sự kiện nhận tiền dư. Đối chiếu theo `event_id` khi kiểm tra một lần phát lại.
 

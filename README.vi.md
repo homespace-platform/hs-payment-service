@@ -25,7 +25,8 @@ flowchart LR
     S["SePay"] -->|"IPN via Gateway"| C["Core API"]
     C <-->|"HTTP · 8086"| P["Payment Service"]
     P <-->|"JSON-RPC"| E["Ethereum Sepolia"]
-    P --> D[("PostgreSQL")]
+    P --> D[("homespace_payment")]
+    C --> B[("homespace_core")]
     C -->|"Outbox"| K["Kafka"]
     K --> N["Notification"]
     N -.->|"ACK"| C
@@ -41,7 +42,7 @@ flowchart LR
 
 ## Chạy trên máy phát triển
 
-Chuẩn bị **JDK 21** và PostgreSQL có database `homespace_core`. Chạy PowerShell tại thư mục gốc của repo. Dự án đã có Maven Wrapper.
+Chuẩn bị **JDK 21** và PostgreSQL có database `homespace_payment`. Chạy PowerShell tại thư mục gốc của repo. Dự án đã có Maven Wrapper.
 
 ```powershell
 if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
@@ -72,7 +73,7 @@ Mọi lệnh POST nội bộ đều cần header `X-Payment-Secret`. SePay vẫn
 
 Gửi lại lệnh khớp với trạng thái hiện tại, các mã định danh và số tiền sẽ trả về cùng kết quả. Lệnh sai liên kết hoặc lùi trạng thái nhận HTTP 409. Nếu mã xác thực ví đã dùng, hãy ký lại yêu cầu mới. Nếu đã gửi ETH, dùng mã giao dịch cũ để xác minh lại.
 
-Payment quản lý `membership_eth_wallet_challenges` và `provider_membership_settlements`. Core quản lý `membership_eth_quotes`. Hai service dùng chung PostgreSQL và mỗi bên tự commit giao dịch của mình.
+Payment quản lý `membership_eth_wallet_challenges` và `provider_membership_settlements` trong `homespace_payment`. Core quản lý `membership_eth_quotes` trong `homespace_core`. Hai database cùng chạy trên một máy chủ PostgreSQL.
 
 ## Kiểm thử tích hợp
 

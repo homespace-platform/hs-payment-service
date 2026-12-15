@@ -25,7 +25,8 @@ flowchart LR
     S["SePay"] -->|"IPN via Gateway"| C["Core API"]
     C <-->|"HTTP · 8086"| P["Payment Service"]
     P <-->|"JSON-RPC"| E["Ethereum Sepolia"]
-    P --> D[("PostgreSQL")]
+    P --> D[("homespace_payment")]
+    C --> B[("homespace_core")]
     C -->|"Outbox"| K["Kafka"]
     K --> N["Notification"]
     N -.->|"ACK"| C
@@ -41,7 +42,7 @@ flowchart LR
 
 ## Quick start
 
-Use **JDK 21**, the included Maven Wrapper and a local PostgreSQL database named `homespace_core`. Run these commands in PowerShell from the repository root.
+Use **JDK 21**, the included Maven Wrapper and a local PostgreSQL database named `homespace_payment`. Run these commands in PowerShell from the repository root.
 
 ```powershell
 if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
@@ -72,7 +73,7 @@ Every internal POST requires `X-Payment-Secret`. The public SePay callback remai
 
 Repeating the current command with the same identifiers and amount is safe. A mismatched transaction or backward transition returns HTTP 409. If a wallet challenge was consumed, request a new signature. If ETH was already sent, retry verification with the original transaction hash.
 
-Payment owns `membership_eth_wallet_challenges` and `provider_membership_settlements` in the shared database. Core owns `membership_eth_quotes`. Each service commits its own transactions.
+Payment owns `membership_eth_wallet_challenges` and `provider_membership_settlements` in `homespace_payment`. Core owns `membership_eth_quotes` in `homespace_core`. Each service commits its own transactions.
 
 ## Integration tests
 

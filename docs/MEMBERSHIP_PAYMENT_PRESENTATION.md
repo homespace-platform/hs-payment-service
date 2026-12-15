@@ -77,6 +77,6 @@ flowchart TD
 |---|---|
 | Nếu khách thực sự trả tiền hai lần? | Hai mã giao dịch khác nhau. Core cấp gói một lần và ghi khoản dư cần hoàn. Admin hoàn tiền bên ngoài rồi xác nhận trên HomeSpace. |
 | Cả ba service có cùng quyết định thanh toán? | Core điều phối Saga tài chính với Payment. Notification lưu thông báo và báo lại Core. Lỗi gửi thông báo không thu hồi lượt. |
-| Core và Payment có database riêng chưa? | Hai service dùng chung PostgreSQL, mỗi bên quản lý bảng riêng và tự hoàn tất giao dịch của mình. Notification dùng MongoDB. |
+| Core và Payment có database riêng chưa? | Có. Core dùng `homespace_core`, Payment dùng `homespace_payment` trên cùng một máy chủ PostgreSQL. Mỗi bên tự commit giao dịch của mình. Notification dùng MongoDB. |
 
 [Kịch bản demo trên Admin](MEMBERSHIP_PAYMENT_SAGA.md) · [Tra cứu mã nguồn và kiểm thử](MEMBERSHIP_PAYMENT_REFERENCE.md)
