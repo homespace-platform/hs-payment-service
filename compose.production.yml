@@ -1,0 +1,26 @@
+services:
+    hs-payment-service:
+        image: ${PAYMENT_IMAGE:?}
+        pull_policy: always
+        restart: unless-stopped
+        environment:
+            JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -Xms48m -Xmx192m -XX:ActiveProcessorCount=2"
+            DATASOURCE_URL: ${DATASOURCE_URL:?}
+            DATASOURCE_USERNAME: ${DATASOURCE_USERNAME:?}
+            DATASOURCE_PASSWORD: ${DATASOURCE_PASSWORD:?}
+            JPA_DDL_AUTO: ${JPA_DDL_AUTO:?}
+            PAYMENT_INTERNAL_SECRET: ${PAYMENT_INTERNAL_SECRET:?}
+            PAYMENT_SEPAY_MERCHANT_ID: ${PAYMENT_SEPAY_MERCHANT_ID:?}
+            PAYMENT_SEPAY_SECRET_KEY: ${PAYMENT_SEPAY_SECRET_KEY:?}
+            PAYMENT_SEPAY_CHECKOUT_URL: ${PAYMENT_SEPAY_CHECKOUT_URL:?}
+            PAYMENT_SEPAY_RETURN_URL: ${PAYMENT_SEPAY_RETURN_URL:?}
+            PAYMENT_SEPAY_IPN_SECRET: ${PAYMENT_SEPAY_IPN_SECRET:?}
+            PAYMENT_ETH_RPC_URL: ${PAYMENT_ETH_RPC_URL:?}
+            PAYMENT_ETH_CONTRACT_ADDRESS: ${PAYMENT_ETH_CONTRACT_ADDRESS:?}
+            PAYMENT_ETH_QUOTE_SIGNER_PRIVATE_KEY: ${PAYMENT_ETH_QUOTE_SIGNER_PRIVATE_KEY:?}
+            PAYMENT_ETH_RECIPIENT_ADDRESS: ${PAYMENT_ETH_RECIPIENT_ADDRESS:?}
+
+networks:
+    default:
+        external: true
+        name: hs-network
