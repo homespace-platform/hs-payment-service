@@ -120,22 +120,22 @@ Các test hữu ích khi bảo vệ nằm trong `MembershipNotificationPostgresT
 | `kafkaFailureKeepsImmutableOrderedEventsForRetry` | Kafka lỗi, sự kiện còn trong outbox để thử lại theo thứ tự. |
 | `brokerAckBeforeDbFailureReplaysSameEvent` | Kafka đã nhận, cập nhật DB lỗi, lần gửi lại giữ nguyên sự kiện. |
 
-Phía Notification có [test phát lại sự kiện hội viên](../../hs-notification-service/src/modules/notification-events/membership-notification.spec.ts) để kiểm tra hai kết quả khác nhau của cùng một đơn vẫn hiển thị riêng và phát lại cùng sự kiện không sinh thêm thông báo.
+Phía Notification có [test phát lại sự kiện hội viên](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification-events/membership-notification.spec.ts) để kiểm tra hai kết quả khác nhau của cùng một đơn vẫn hiển thị riêng và phát lại cùng sự kiện không sinh thêm thông báo.
 
 ### Vị trí mã nguồn
 
-Các liên kết sang Core và Notification dùng cấu trúc workspace với các repo nằm cạnh nhau.
+Các liên kết sang Core, Notification và Admin mở mã nguồn trên nhánh `master` của từng repo.
 
-- [Điều phối và phục hồi](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSagaOrchestrator.java)
-- [Trạng thái Saga và lịch thử lại](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSaga.java)
-- [Quyết định cấp quyền hay ghi khoản cần hoàn](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipPaymentApplier.java)
-- [Test tích hợp Core và PostgreSQL](../../hs-core-api/hs-billing-service/src/test/java/com/hs/payment/membership/notification/MembershipNotificationPostgresTest.java)
-- [Chống trùng khi tạo Saga](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSagaRepository.java)
-- [Ghi outbox cùng giao dịch](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/notification/MembershipNotificationWriter.java) và [gửi sang Kafka](../../hs-core-api/hs-billing-service/src/main/java/com/hs/payment/membership/notification/MembershipNotificationPublisher.java)
+- [Điều phối và phục hồi](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSagaOrchestrator.java)
+- [Trạng thái Saga và lịch thử lại](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSaga.java)
+- [Quyết định cấp quyền hay ghi khoản cần hoàn](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipPaymentApplier.java)
+- [Test tích hợp Core và PostgreSQL](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/test/java/com/hs/payment/membership/notification/MembershipNotificationPostgresTest.java)
+- [Chống trùng khi tạo Saga](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/MembershipSagaRepository.java)
+- [Ghi outbox cùng giao dịch](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/notification/MembershipNotificationWriter.java) và [gửi sang Kafka](https://github.com/homespace-platform/hs-core-api/blob/master/hs-billing-service/src/main/java/com/hs/payment/membership/notification/MembershipNotificationPublisher.java)
 - [Xử lý lệnh tại Payment](../src/main/java/com/hs/payment/settlement/SettlementController.java) và [test PostgreSQL của Payment](../src/test/java/com/hs/payment/ProviderPostgresTest.java)
-- [Consumer Kafka](../../hs-notification-service/src/modules/notification-events/notification-events.consumer.ts), [chỉ mục duy nhất](../../hs-notification-service/src/modules/notification/infrastructure/notification.schema.ts) và [xử lý thông báo trùng](../../hs-notification-service/src/modules/notification/infrastructure/mongo-notification.repository.ts)
-- [Worker gửi xác nhận](../../hs-notification-service/src/modules/notification-delivery/membership-receipt.worker.ts) và [test MongoDB](../../hs-notification-service/src/modules/notification-delivery/membership-receipt.worker.spec.ts)
-- [API nội bộ nhận xác nhận](../../hs-core-api/hs-api-service/src/main/java/com/hs/api/controller/internal/MembershipNotificationInternalController.java) và [màn hình Admin](../../hs-admin-portal/src/pages/dashboard/MembershipSettlements.tsx)
+- [Consumer Kafka](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification-events/notification-events.consumer.ts), [chỉ mục duy nhất](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification/infrastructure/notification.schema.ts) và [xử lý thông báo trùng](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification/infrastructure/mongo-notification.repository.ts)
+- [Worker gửi xác nhận](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification-delivery/membership-receipt.worker.ts) và [test MongoDB](https://github.com/homespace-platform/hs-notification-service/blob/master/src/modules/notification-delivery/membership-receipt.worker.spec.ts)
+- [API nội bộ nhận xác nhận](https://github.com/homespace-platform/hs-core-api/blob/master/hs-api-service/src/main/java/com/hs/api/controller/internal/MembershipNotificationInternalController.java) và [màn hình Admin](https://github.com/homespace-platform/hs-admin-portal/blob/master/src/pages/dashboard/MembershipSettlements.tsx)
 
 Chạy ở thư mục `hs-core-api` bằng PowerShell. Các test PostgreSQL chỉ bật khi có cấu hình thử nghiệm.
 

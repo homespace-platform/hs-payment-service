@@ -1,52 +1,94 @@
+<div align="center">
+
 # HomeSpace Payment Service
 
-Ứng dụng Spring Boot 4.1.0, Java 21. Core gọi trực tiếp service này qua HTTP trên cổng nội bộ 8086. Web, Mobile, Gateway và địa chỉ IPN hiện tại giữ nguyên.
+**SePay and Ethereum Sepolia payments for HomeSpace landlord memberships and listing credits.**
 
-## Phạm vi dữ liệu
+**English** · [Tiếng Việt](README.vi.md)
 
-| Nơi xử lý | Công việc |
-|---|---|
-| Payment | Tạo form SePay, kiểm tra khóa IPN, xác thực ví, lấy tỷ giá, ký báo giá ETH Sepolia, kiểm tra giao dịch và điều kiện hủy |
-| Core | Kiểm tra chủ đơn, số tiền và nội dung IPN, khóa đơn, lưu báo giá, xác nhận giao dịch, xử lý thanh toán lặp hoặc muộn, cấp lượt, lưu phiếu thu và sự kiện thông báo |
+[![Build](https://github.com/homespace-platform/hs-payment-service/actions/workflows/publish-image.yml/badge.svg?branch=master)](https://github.com/homespace-platform/hs-payment-service/actions/workflows/publish-image.yml)
+![Java 21](https://img.shields.io/badge/Java-21-2563eb?style=flat-square)
+![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot-4.1-2563eb?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-2563eb?style=flat-square)
+![Web3j](https://img.shields.io/badge/Web3j-4.14-2563eb?style=flat-square)
 
-Payment quản lý hai bảng riêng `membership_eth_wallet_challenges` và `provider_membership_settlements`. Hai trường membership_order_id và payer_id là mã tham chiếu. Bảng membership_eth_quotes vẫn do Core quản lý để ghi transaction hash và cấp lượt trong cùng giao dịch PostgreSQL. Core chỉ trả chữ ký báo giá cho người dùng sau khi lưu thành công.
+[Architecture](#architecture) · [Quick start](#quick-start) · [Settlement](#settlement) · [Deployment](#deployment) · [Saga walkthrough (VI)](docs/MEMBERSHIP_PAYMENT_SAGA.md)
 
-Nếu kết nối gián đoạn sau khi dùng mã xác thực ví, hãy yêu cầu ký xác thực ví lại. Với giao dịch đã gửi lên blockchain, hãy thử xác nhận lại bằng mã giao dịch cũ và kiểm tra trạng thái đơn trước khi thanh toán thêm.
+</div>
 
-## Saga hội viên
+## Architecture
 
-Core gửi lệnh đến `POST /internal/v1/settlements` sau khi xác minh giao dịch. Payment giữ mã giao dịch cho một đơn ở trạng thái `RESERVED`. Khi Core cấp quyền, Payment ghi `APPLIED`. Nếu Core phát hiện cần hoàn, Payment ghi `REFUND_REQUIRED` và chỉ nhận `REFUNDED` sau khi Admin xác nhận đã hoàn ngoài hệ thống. Gửi lặp cùng lệnh trả về cùng kết quả. Lệnh sai liên kết hoặc chuyển trạng thái ngược bị từ chối.
+[Core API](https://github.com/homespace-platform/hs-core-api) calls this private Spring Boot service to sign checkout requests, verify payments and record settlement. Core owns pricing, orders, listing credits and receipts. Rent and deposits between landlords and tenants stay in Core.
 
-Xem [Saga, Transactional Outbox và Idempotency trong thanh toán hội viên](docs/MEMBERSHIP_PAYMENT_SAGA.md) để đọc sơ đồ, cách demo và hướng xử lý lỗi. Triển khai Payment và Notification trước khi cập nhật Core. Sau khi lưu thông báo, Notification báo lại Core để Admin kiểm tra riêng kết quả tài chính và trạng thái thông báo trong ứng dụng.
+```mermaid
+flowchart LR
+    S["SePay"] -->|"IPN via Gateway"| C["Core API"]
+    C <-->|"HTTP · 8086"| P["Payment Service"]
+    P <-->|"JSON-RPC"| E["Ethereum Sepolia"]
+    P --> D[("PostgreSQL")]
+    C -->|"Outbox"| K["Kafka"]
+    K --> N["Notification"]
+    N -.->|"ACK"| C
+    classDef service fill:#1d4ed8,stroke:#1e40af,color:#fff
+    class P service
+```
 
-## Chạy local
+| Integration | Payment Service | Core API |
+|---|---|---|
+| SePay | Signs the checkout form and checks the IPN secret | Receives the callback through Gateway and checks the order, status, currency and amount |
+| Ethereum Sepolia | Verifies wallet ownership, signs quotes and checks transactions on-chain | Stores the quote and records the transaction hash when granting credits |
+| Settlement | Binds a provider transaction to one order and Saga | Coordinates retries, activation and manual refunds |
 
-1. Dùng database PostgreSQL `homespace_core` đã được Infra khởi tạo. Với `JPA_DDL_AUTO=update`, Payment tự tạo hai bảng trên nếu chưa có.
-2. Điền biến trong .env theo .env.example. Chỉ dùng thông tin thử nghiệm trên máy phát triển. PAYMENT_INTERNAL_SECRET phải trùng với Core và có ít nhất 32 ký tự ngẫu nhiên. Core local đặt PAYMENT_SERVICE_URL=http://127.0.0.1:8086.
-3. Chạy các lệnh PowerShell từ thư mục service.
+## Quick start
 
-~~~powershell
+Use **JDK 21**, the included Maven Wrapper and a local PostgreSQL database named `homespace_core`. Run these commands in PowerShell from the repository root.
+
+```powershell
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+```
+
+Fill in `.env` with development credentials using the [configuration template](.env.example). Set `JPA_DDL_AUTO=update` for initial setup. Use the same random `PAYMENT_INTERNAL_SECRET` of at least 32 characters in both services. In Core, set `PAYMENT_SERVICE_URL=http://127.0.0.1:8086`.
+
+```powershell
 .\mvnw.cmd verify
 .\mvnw.cmd spring-boot:run
-~~~
+```
 
-GET /health kiểm tra ứng dụng đang chạy. Endpoint này không thử SePay, ví hay RPC. Các endpoint POST /internal/v1/* cần X-Payment-Secret.
+In a second terminal, run `Invoke-RestMethod http://127.0.0.1:8086/health`. The expected response is `UP`. This endpoint checks the application only. It does not contact SePay or the Ethereum network.
 
-## Kiểm thử
+## Settlement
 
-Maven chạy bộ test offline. Để chạy thêm ProviderPostgresTest, dùng database tạm trống riêng tên provider_test trên 127.0.0.1, tài khoản postgres và mật khẩu local-test. Chỉ dùng cho kiểm thử vì test dùng create-drop. RPC, ví và giá đều được mô phỏng hoặc dùng khóa giả.
+Every internal POST requires `X-Payment-Secret`. The public SePay callback remains at `/api/v1/membership/sepay/ipn` through Gateway.
 
-~~~powershell
+| Internal POST route | Purpose |
+|---|---|
+| `/internal/v1/sepay/checkout` · `/internal/v1/sepay/authenticate` | Sign a form or validate the provider's `X-Secret-Key` |
+| `/internal/v1/eth/challenge` · `/internal/v1/eth/quote` | Request a wallet signature and issue a signed quote |
+| `/internal/v1/eth/verify` · `/internal/v1/eth/finalized-unpaid` | Check a transaction or confirm a quote is finalized and unpaid |
+| [`/internal/v1/settlements`](src/main/java/com/hs/payment/settlement/SettlementController.java) | Record one of the transitions below |
+
+- **Activation** · `RESERVED → APPLIED`
+- **Compensation** · `RESERVED → REFUND_REQUIRED → REFUNDED` after an admin confirms an external refund.
+
+Repeating the current command with the same identifiers and amount is safe. A mismatched transaction or backward transition returns HTTP 409. If a wallet challenge was consumed, request a new signature. If ETH was already sent, retry verification with the original transaction hash.
+
+Payment owns `membership_eth_wallet_challenges` and `provider_membership_settlements` in the shared database. Core owns `membership_eth_quotes`. Each service commits its own transactions.
+
+## Integration tests
+
+The default verification runs offline tests. To include [ProviderPostgresTest](src/test/java/com/hs/payment/ProviderPostgresTest.java), use a **disposable** PostgreSQL database named `provider_test` on loopback with the test account `postgres` and password `local-test`. Hibernate uses `create-drop`.
+
+```powershell
 $env:HS_PROVIDER_TEST_URL = 'jdbc:postgresql://127.0.0.1:55491/provider_test'
-.\mvnw.cmd verify
-Remove-Item Env:HS_PROVIDER_TEST_URL
-~~~
+try { .\mvnw.cmd verify } finally { Remove-Item Env:HS_PROVIDER_TEST_URL }
+```
 
-## Dokploy
+## Deployment
 
-- Build image bằng Dockerfile hoặc workflow publish-image.yml với DOCKERHUB_USERNAME và DOCKERHUB_TOKEN. Chọn tag theo commit cho production.
-- Tạo Compose từ compose.production.yml và nạp .env.prod, trên mạng hs-network. Không publish cổng, không tạo domain. Cấu hình dùng DNS Docker trực tiếp, không cần đăng ký Eureka.
-- Đặt `JPA_DDL_AUTO=update` trong môi trường Payment. Tài khoản PostgreSQL cần quyền tạo bảng trong schema khi khởi tạo, sau đó cần quyền đọc và ghi cả hai bảng của Payment. Có thể dùng `validate` nếu bảng đã tồn tại và khớp với entity. Khi chuyển database, giữ các mã xác thực còn hạn.
-- Chuyển 5 biến PAYMENT_SEPAY_* và 4 biến PAYMENT_ETH_* từ cấu hình Core cũ. Giữ nguyên khóa ký đang được hợp đồng Sepolia cho phép. Các biến CONTRACT_DOCUMENT_REGISTRY_* vẫn ở Core. Không đưa file chứa khóa vào Git.
-- Chạy Payment trước rồi nâng Core với PAYMENT_SERVICE_URL=http://hs-payment-service:8086 và khóa nội bộ trùng nhau. IPN SePay vẫn gọi /api/v1/membership/sepay/ipn qua Gateway.
-- Nếu phải quay lại, phục hồi image Core cũ, Compose và biến cũ trước khi dừng Payment. Giữ nguyên dữ liệu và các đơn đang chờ.
+1. [GitHub Actions](.github/workflows/publish-image.yml) builds the [Dockerfile](Dockerfile) and publishes `nvminh162/hs-payment-service` using `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. Set `PAYMENT_IMAGE` to the image tagged with the commit SHA.
+2. Load [production Compose](compose.production.yml) and the private production variables in Dokploy. Keep port 8086 internal on `hs-network`. Core uses `http://hs-payment-service:8086` via Docker DNS. No public domain or Eureka registration is needed.
+3. Move the five `PAYMENT_SEPAY_*` and four `PAYMENT_ETH_*` settings to Payment. Keep the authorized Sepolia signer and leave `CONTRACT_DOCUMENT_REGISTRY_*` in Core. Never commit credential files.
+4. Start Payment and Notification before upgrading Core. Use `update` with schema creation privileges initially, then `validate` once the tables match. Preserve unexpired challenges during migrations.
+5. For rollback, check pending settlements and restore the prior Core image, Compose and configuration before stopping Payment. Preserve pending orders and settlement records.
+
+[Presentation diagram (VI)](docs/MEMBERSHIP_PAYMENT_PRESENTATION.md) · [Operations and recovery (VI)](docs/MEMBERSHIP_PAYMENT_REFERENCE.md)
